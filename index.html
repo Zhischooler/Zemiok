@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zemiok — Windows 壁纸自动轮换工具</title>
+    <meta name="description" content="Zemiok 是一款轻量的 Windows 桌面壁纸轮换工具。本地文件夹随机/顺序切换、收藏、历史记录、系统托盘，纯 Python 实现。">
+    <link rel="icon" href="https://zhischooler.github.io/static/avatar.webp" type="image/webp">
+    <style>
+        /* 全局重置与变量 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0a0c10;
+            --bg-elevated: #11151c;
+            --bg-card: #161b23;
+            --border: #232a35;
+            --text: #e6edf3;
+            --text-secondary: #8b98a8;
+            --accent: #2dd4bf;
+            --accent-dim: #1a9e8f;
+            --accent-glow: rgba(45, 212, 191, 0.15);
+            --radius: 12px;
+            --radius-sm: 8px;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            --font-mono: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            transition: opacity 0.2s;
+        }
+
+        a:hover {
+            opacity: 0.8;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* 导航 */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(10, 12, 16, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--text);
+        }
+
+        .nav-brand-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 7px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .nav-links a:hover {
+            color: var(--text);
+        }
+
+        .nav-cta {
+            background: var(--accent);
+            color: #0a0c10 !important;
+            padding: 7px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .nav-cta:hover {
+            opacity: 0.9;
+        }
+
+        /* Hero */
+        .hero {
+            padding: 140px 0 80px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: "";
+            position: absolute;
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 5px 14px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+
+        .hero-badge .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 6px var(--accent);
+        }
+
+        .hero h1 {
+            font-size: clamp(36px, 5vw, 56px);
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            margin-bottom: 20px;
+        }
+
+        .hero h1 .highlight {
+            background: linear-gradient(135deg, var(--accent), #5eead4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-desc {
+            max-width: 620px;
+            margin: 0 auto 36px;
+            color: var(--text-secondary);
+            font-size: 17px;
+            line-height: 1.7;
+        }
+
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 26px;
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #0a0c10;
+        }
+
+        .btn-primary:hover {
+            background: #5eead4;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 24px rgba(45, 212, 191, 0.25);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--text-secondary);
+            background: var(--bg-elevated);
+        }
+
+        .hero-meta {
+            margin-top: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .hero-meta span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hero-meta svg {
+            width: 14px;
+            height: 14px;
+            opacity: 0.6;
+        }
+
+        /* 通用区块 */
+        section {
+            padding: 80px 0;
+        }
+
+        .section-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .section-title {
+            font-size: clamp(26px, 3.5vw, 36px);
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .section-desc {
+            text-align: center;
+            color: var(--text-secondary);
+            max-width: 520px;
+            margin: 0 auto 48px;
+            font-size: 15px;
+        }
+
+        /* 功能网格 */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px 24px;
+            transition: border-color 0.2s, transform 0.2s;
+        }
+
+        .feature-card:hover {
+            border-color: var(--accent-dim);
+            transform: translateY(-2px);
+        }
+
+        .feature-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: var(--accent-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+            font-size: 18px;
+        }
+
+        .feature-card h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .feature-card p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.65;
+        }
+
+        .feature-card code {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            background: var(--bg-elevated);
+            padding: 1px 5px;
+            border-radius: 4px;
+            color: var(--accent);
+        }
+
+        /* 下载区块 */
+        .download-section {
+            background: var(--bg-elevated);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .download-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            max-width: 760px;
+            margin: 0 auto 32px;
+        }
+
+        .download-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px 24px;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.2s;
+        }
+
+        .download-card:hover {
+            border-color: var(--accent-dim);
+        }
+
+        .download-card .tag {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+
+        .download-card h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .download-card p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            flex: 1;
+        }
+
+        .download-card .btn {
+            width: 100%;
+            justify-content: center;
+            font-size: 14px;
+            padding: 10px 20px;
+        }
+
+        .download-note {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .download-note a {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .download-contact {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .download-contact a {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        /* 页脚 */
+        footer {
+            padding: 40px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .footer-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .footer-left .nav-brand-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 5px;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+        }
+
+        .footer-links a {
+            color: var(--text-secondary);
+        }
+
+        .footer-links a:hover {
+            color: var(--text);
+        }
+
+        /* 响应式 */
+        @media (max-width: 860px) {
+            .features-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .nav-links a:not(.nav-cta) {
+                display: none;
+            }
+            .hero {
+                padding: 120px 0 60px;
+            }
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+            .download-grid {
+                grid-template-columns: 1fr;
+            }
+            section {
+                padding: 60px 0;
+            }
+            .footer-inner {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 导航 -->
+    <nav>
+        <div class="nav-inner">
+            <a href="#" class="nav-brand">
+                <img src="https://zhischooler.github.io/static/avatar.webp" alt="Zemiok" class="nav-brand-icon">
+                Zemiok
+            </a>
+            <div class="nav-links">
+                <a href="#features">功能</a>
+                <a href="#download">下载</a>
+                <a href="https://github.com/Zhischooler/Zemiok" target="_blank" rel="noopener" class="nav-cta">GitHub</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="hero">
+        <div class="container">
+            <div class="hero-badge">
+                <span class="dot"></span>
+                v1.0.0 已发布 · Windows 10 / 11
+            </div>
+            <h1>让桌面壁纸<br><span class="highlight">换起来</span></h1>
+            <p class="hero-desc">
+                 Zemiok 的出发点很简单：一个轻量、纯粹的 Windows 壁纸轮换工具。你指向本地文件夹，它就会按你设定的间隔自动切换壁纸——随机或顺序、收藏优先、历史可回溯，安静地待在系统托盘里。
+            </p>
+            <div class="hero-actions">
+                <a href="#download" class="btn btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    下载 Zemiok
+                </a>
+                <a href="https://github.com/Zhischooler/Zemiok" target="_blank" rel="noopener" class="btn btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+                    查看源码
+                </a>
+            </div>
+            <div class="hero-meta">
+                <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    MIT 开源
+                </span>
+                <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    纯 Python · 无额外依赖
+                </span>
+                <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    托盘常驻 · 安静切换
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 功能 -->
+    <section id="features">
+        <div class="container">
+            <p class="section-label">核心功能</p>
+            <h2 class="section-title">该有的都有，不该有的没有</h2>
+            <p class="section-desc">我不想要订阅、联网和后台服务。所以 Zemiok 就是一个本地小工具，把壁纸轮换这件事做得刚刚好。</p>
+
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">📁</div>
+                    <h3>多文件夹轮换</h3>
+                    <p>添加任意本地文件夹，支持包含子目录。工具会从所有来源中轮流挑选壁纸。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔀</div>
+                    <h3>随机 / 顺序切换</h3>
+                    <p>随机模式采用“牌堆”模型，一轮之内不重复；顺序模式按文件名依次切换。间隔从 3 秒到 1 天均可设置。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">⭐</div>
+                    <h3>收藏优先</h3>
+                    <p>把喜欢的壁纸标记为收藏，它们会在轮换中获得更高的出现权重，即使不在源文件夹里也能被轮换到。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🕘</div>
+                    <h3>历史可回溯</h3>
+                    <p>每次切换都会记录时间、文件和触发方式。你可以随时重新应用某张壁纸，或把历史条目加入收藏。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🖥️</div>
+                    <h3>系统托盘常驻</h3>
+                    <p>关闭窗口不会退出——Zemiok 隐藏到托盘继续工作。右键托盘图标即可切换、暂停或打开主窗口。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">⌨️</div>
+                    <h3>快捷键与命令行</h3>
+                    <p><code>Space</code> 暂停/恢复，<code>Ctrl+Q</code> 完全退出。也支持 <code>--next</code> 命令行模式，便于计划任务调用。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🪶</div>
+                    <h3>轻量且便携</h3>
+                    <p>纯 Python 标准库实现。可选安装 Pillow 以获得缩略图预览和 WebP / HEIC 转换。支持便携模式，数据随 exe 走。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔔</div>
+                    <h3>切换通知</h3>
+                    <p>每次切换后可选择弹出托盘气泡，让你知道桌面又变了一张。不想要的话关掉就行。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🖼️</div>
+                    <h3>填充模式齐全</h3>
+                    <p>填充、适应、拉伸、跨区、居中、平铺——对应 Windows 桌面背景的所有设置，切换时一并生效。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 下载 -->
+    <section id="download" class="download-section">
+        <div class="container">
+            <p class="section-label">下载</p>
+            <h2 class="section-title">获取 Zemiok v1.0.0</h2>
+            <p class="section-desc">选择安装版或单文件绿色版，均从 GitHub Releases 直接下载。</p>
+
+            <div class="download-grid">
+                <div class="download-card">
+                    <span class="tag">推荐</span>
+                    <h3>Zemiok-Setup.exe</h3>
+                    <p>带安装向导的用户安装包。适合大多数用户，会自动处理快捷方式和启动项。</p>
+                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.0" target="_blank" rel="noopener" class="btn btn-primary">
+                        下载安装版
+                    </a>
+                </div>
+                <div class="download-card">
+                    <span class="tag">便携</span>
+                    <h3>Zemiok.exe</h3>
+                    <p>PyInstaller 单文件构建。免安装，可放在 U 盘或任意目录运行，支持绿色便携模式。</p>
+                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.0" target="_blank" rel="noopener" class="btn btn-secondary">
+                        下载单文件版
+                    </a>
+                </div>
+            </div>
+
+            <p class="download-note">
+                所有文件均可在 <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.0" target="_blank" rel="noopener">GitHub Releases 页面</a> 查看 SHA256 校验值。
+                运行需要 Windows 10 / 11。可选安装 <code style="font-family: var(--font-mono); font-size: 12px; background: var(--bg-card); padding: 1px 5px; border-radius: 4px;">Pillow</code> 以启用缩略图和 WebP/HEIC 支持。
+            </p>
+            <p class="download-contact">
+                遇到问题或有建议？到 <a href="https://github.com/Zhischooler/Zemiok/issues" target="_blank" rel="noopener">GitHub Issues</a> 开 issue 。
+            </p>
+        </div>
+    </section>
+
+    <!-- 页脚 -->
+    <footer>
+        <div class="container">
+            <div class="footer-inner">
+                <div class="footer-left">
+                    <img src="https://zhischooler.github.io/static/avatar.webp" alt="Zemiok" class="nav-brand-icon">
+                    <span>Zemiok · &copy Zhischooler志校儿 2026  · MIT License</span>
+                </div>
+                <div class="footer-links">
+                    <a href="https://github.com/Zhischooler/Zemiok" target="_blank" rel="noopener">GitHub</a>
+                    <a href="https://github.com/Zhischooler/Zemiok/releases/" target="_blank" rel="noopener">Releases</a>
+                    <a href="https://github.com/Zhischooler/Zemiok/blob/main/docs/README-CN.md" target="_blank" rel="noopener">中文 README</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>
