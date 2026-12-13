@@ -25,7 +25,7 @@ from typing import Any, Callable, Optional
 from . import APP_TITLE, __version__
 from .config import Store, scan_folder
 from .engine import WallpaperEngine, format_time
-from .imageutil import HAS_PIL, describe, is_image
+from .imageutil import HAS_PIL, describe, is_video
 from .paths import data_dir, default_pictures_dir, ensure_layout, human_size
 from .winapi import (
     STYLE_ORDER,
@@ -478,6 +478,18 @@ class ZemiokApp:
                         command=lambda: self.set_option("auto_start_rotation", self.var_auto_rotate.get())
                         ).pack(side=tk.TOP, anchor=tk.W, pady=(6, 0))
 
+        mpv_row = ttk.Frame(fr)
+        mpv_row.pack(side=tk.TOP, fill=tk.X, pady=(12, 0))
+        ttk.Label(mpv_row, text="MPV 程序：").pack(side=tk.LEFT)
+        self.var_mpv_path = tk.StringVar(value=self.store.get("mpv_path", ""))
+        mpv_entry = ttk.Entry(mpv_row, textvariable=self.var_mpv_path, width=64)
+        mpv_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 6))
+        mpv_entry.bind("<FocusOut>", lambda _e: self.on_mpv_path_changed())
+        mpv_entry.bind("<Return>", lambda _e: self.on_mpv_path_changed())
+        ttk.Button(mpv_row, text="浏览…", command=self.choose_mpv).pack(side=tk.LEFT)
+        ttk.Label(fr, text="支持 MP4 视频壁纸和淡出/淡入过渡；未指定时会从系统 PATH 查找 MPV。",
+                  style="Hint.TLabel").pack(side=tk.TOP, anchor=tk.W, pady=(4, 0))
+
         info = (
             "%s  v%s\n\n"
             "一个轻量的 Windows 桌面壁纸轮换工具：支持多文件夹、随机/顺序切换、\n"
@@ -502,8 +514,8 @@ class ZemiokApp:
         ttk.Button(btns, text="打开项目文件夹",
                    command=lambda: self.open_in_explorer(data_dir())).pack(side=tk.LEFT, padx=(6, 0))
 
-        deps = "Pillow：%s" % ("已安装（支持预览与 WebP 等格式）" if HAS_PIL
-                              else "未安装（预览不可用，仅支持 jpg/png/bmp/gif 等）")
+        deps = "Pillow：%s" % ("已安装（支持图片预览与 WebP 等格式）" if HAS_PIL
+                              else "未安装（图片预览不可用）")
         ttk.Label(fr, text=deps, style="Hint.TLabel").pack(side=tk.TOP, anchor=tk.W, pady=(16, 0))
 
     # ------------------------------------------------------------------ 状态栏
@@ -810,7 +822,13 @@ class ZemiokApp:
         path = self._selected_lib()
         if not path:
             return
-        self._draw_preview(self.canvas_lib, path)
+        if is_video(path):
+            self.canvas_lib.delete("all")
+            self.canvas_lib.create_text(
+                THUMB_W // 2, THUMB_H // 2, text="MP4 视频", fill="#9aa4b2",
+            )
+        else:
+            self._draw_preview(self.canvas_lib, path)
         fav = "已收藏" if self.store.is_favorite(path) else "未收藏"
         self.lbl_lib_info.configure(text="%s\n%s\n%s" % (os.path.basename(path),
                                                         describe(path), fav))
@@ -820,7 +838,14 @@ class ZemiokApp:
         if not path or not os.path.isfile(path):
             self.lbl_cur.configure(text="尚未设置壁纸")
             return
-        self._draw_preview(self.canvas_cur, path, big=True)
+        if is_video(path):
+            self.canvas_cur.delete("all")
+            self.canvas_cur.create_text(
+                THUMB_W, THUMB_H, text="MP4 视频壁纸", fill="#9aa4b2",
+                font=("Microsoft YaHei UI", 13),
+            )
+        else:
+            self._draw_preview(self.canvas_cur, path, big=True)
         self.lbl_cur.configure(text="%s\n%s" % (path, describe(path)))
 
     def _draw_preview(self, canvas: tk.Canvas, path: str, big: bool = False) -> None:
@@ -923,6 +948,20 @@ class ZemiokApp:
     def set_option(self, key: str, value: Any) -> None:
         self.store.set(key, value)
         self.update_status()
+
+    def choose_mpv(self) -> None:
+        path = filedialog.askopenfilename(
+            title="选择 MPV 程序",
+            filetypes=[("MPV 程序", "mpv.exe"), ("可执行文件", "*.exe")],
+        )
+        if path:
+            self.var_mpv_path.set(path)
+            self.on_mpv_path_changed()
+
+    def on_mpv_path_changed(self) -> None:
+        path = self.var_mpv_path.get().strip()
+        self.store.set("mpv_path", path)
+        self.set_status("MPV 程序路径已更新" if path else "MPV 将从系统 PATH 自动查找")
 
     def on_interval_changed(self) -> None:
         raw = (self.var_interval.get() or "").strip()

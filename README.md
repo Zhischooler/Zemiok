@@ -71,6 +71,7 @@ Requirements: Windows 10 / 11, Python 3.9 or later (when installing Python, plea
 
 It works without Pillow and can still change wallpapers (supports jpg / jpeg / bmp / png / gif / tif).
 With it installed, you also get: **thumbnail previews**, **automatic conversion of WebP / AVIF / HEIC and other formats**, and **automatic display of image dimensions**.
+MP4 files can also rotate as video wallpapers. Install [MPV](https://mpv.io/) and add it to `PATH`, or select `mpv.exe` on the About page. Switching fades to black and then fades in the next wallpaper.
 
 ```bat
 python -m pip install -r requirements.txt
@@ -104,7 +105,8 @@ Zemiok\
    ├─ __init__.py           Version and application name
    ├─ paths.py              Data directory, default "Pictures" folder location
    ├─ config.py             Config / history / favorites JSON read/write
-   ├─ imageutil.py          Image scanning, thumbnails, BMP conversion (Pillow optional)
+   ├─ imageutil.py          Image/video scanning, thumbnails, BMP conversion (Pillow optional)
+   ├─ video.py              MPV video wallpapers and fade transitions
    ├─ winapi.py             SystemParametersInfo wallpaper API, startup on boot,
    │                        balloon notifications, pure ctypes system tray, program icon generation
    ├─ engine.py             Rotation engine (deck drawing, timer, history, pause/resume)
@@ -141,6 +143,7 @@ Data directory (default `%APPDATA%\Zemiok`):
 - **Fill mode**: Fill / Fit / Stretch / Span / Center / Tile, corresponding to Windows desktop background settings.
 - **Try to avoid repeats**: ensures the wallpaper just changed from does not immediately appear again.
 - **Show notification after each switch**: pops up a tray balloon after switching.
+- **MP4 video rotation**: videos and images share random/sequential rotation. Videos loop as wallpapers; transitions fade through black. MPV is required.
 
 ### Favorites
 Favorited images are **prioritized for rotation** (even if they are not in any source folder).
@@ -200,6 +203,7 @@ Also: **when a full-screen program is detected (game, full-screen video), rotati
   "interval_minutes": 30,        // switch interval (minutes)
   "mode": "random",              // random=random, sequential=by filename order
   "style": "fill",               // fill/fit/stretch/span/center/tile
+  "mpv_path": "",                // MPV executable; empty searches PATH automatically
   "autostart": false,            // whether startup on boot is enabled
   "start_minimized": false,      // start minimized to tray directly
   "auto_start_rotation": true,   // automatically start rotation after launch
@@ -237,14 +241,17 @@ To cancel startup, simply uncheck the box, or run `python main.pyw --remove-star
 4. If a third-party desktop/wallpaper beautification tool is installed, `SystemParametersInfo` may be intercepted.
 
 **Q: The image list is empty?**
-This means no images were recognized in the source folders. Check: whether the folder paths are correct, whether “Include subfolders” is checked,
-and whether the extensions are in the supported range (jpg/jpeg/bmp/png/gif/tif/webp/avif/heic…).
+This means no images or videos were recognized in the source folders. Check: whether the folder paths are correct, whether “Include subfolders” is checked,
+and whether the extensions are in the supported range (jpg/jpeg/bmp/png/gif/tif/webp/avif/heic/mp4…).
 
 **Q: Preview shows “No preview”?**
 Pillow is not installed. Run `python -m pip install Pillow` and restart the program.
 
 **Q: I want to view WebP / HEIC wallpapers?**
 Pillow is required (HEIC also requires the HEIF Image Extensions installed in the system). The program will automatically convert them to BMP cache before setting them.
+
+**Q: MP4 videos do not play?**
+Install MPV, then choose `mpv.exe` on the About page or add MPV to `PATH`. MP4 files loop behind the desktop icons.
 
 **Q: How do I temporarily stop it from switching?**
 Press `Space` or click “Pause Rotation” in the toolbar, or pause from the tray menu.
@@ -267,6 +274,7 @@ Tray icon right-click → Exit, or press `Ctrl+Q` in the window. Closing the win
 - **Rotation engine**: uses a “deck” model to implement both random and sequential modes —
   when the deck is empty, it reshuffles; in random mode, it guarantees no repeats within one round; `threading.Condition`
   checks once per second whether it is time, and pause/interval changes take effect immediately.
+- **Video wallpaper**: MPV plays MP4 files in the Windows desktop wallpaper layer. A translucent black overlay fades out and back in during switches without covering desktop icons.
 
 ---
 
