@@ -53,6 +53,7 @@ python selftest.py                               # 自检：检查各模块是�
 
 不装 Pillow 也能正常换壁纸（支持 jpg / jpeg / bmp / png / gif / tif）。
 装了以后还能得到：**缩略图预览**、**WebP / AVIF / HEIC 等格式自动转换**、**自动显示图片尺寸**。
+MP4 视频可作为轮换壁纸，但需要另外安装 [MPV](https://mpv.io/)；MPV 可执行文件可添加到系统 PATH，或在“关于”页指定 `mpv.exe`。切换时会淡出至黑场再淡入下一张。
 
 ```bat
 python -m pip install -r requirements.txt
@@ -86,7 +87,8 @@ Zemiok\
    ├─ __init__.py           版本与应用名
    ├─ paths.py              数据目录、默认“图片”文件夹定位
    ├─ config.py             配置 / 历史 / 收藏的 JSON 读写
-   ├─ imageutil.py          图片扫描、缩略图、BMP 转换（Pillow 可选）
+   ├─ imageutil.py          图片/视频扫描、缩略图、BMP 转换（Pillow 可选）
+   ├─ video.py              MPV 视频壁纸与淡出/淡入过渡
    ├─ winapi.py             SystemParametersInfo 壁纸接口、开机自启、
    │                        气泡通知、纯 ctypes 系统托盘、程序图标生成
    ├─ engine.py             轮换引擎（抽牌、定时器、历史、暂停恢复）
@@ -123,6 +125,7 @@ Zemiok\
 - **填充方式**：填充 / 适应 / 拉伸 / 跨屏 / 居中 / 平铺，对应 Windows 的桌面背景设置。
 - **尽量避免重复**：保证刚换过的那张不会紧接着又出现。
 - **每次切换后弹出通知**：切换后在托盘弹出气泡提示。
+- **MP4 视频轮换**：MP4 与图片共同参与随机/顺序轮换；需安装 MPV。视频会循环播放，切换时淡出至黑场再淡入下一张。
 
 ### 收藏夹
 收藏的图片会被**优先纳入轮换范围**（即使它不在任何来源文件夹里）。
@@ -182,6 +185,7 @@ Zemiok\
   "interval_minutes": 30,        // 切换间隔（分钟）
   "mode": "random",              // random=随机，sequential=按文件名顺序
   "style": "fill",               // fill/fit/stretch/span/center/tile
+  "mpv_path": "",                // MPV 可执行文件路径；留空时从 PATH 自动查找
   "autostart": false,            // 是否已开启开机自启
   "start_minimized": false,      // 启动后直接最小化到托盘
   "auto_start_rotation": true,   // 启动后自动开始轮换
@@ -219,14 +223,17 @@ Zemiok\
 4. 如果系统装了第三方桌面/壁纸美化工具，`SystemParametersInfo` 可能被拦截。
 
 **Q：图片列表是空的？**
-说明来源文件夹里没有识别到图片。检查：文件夹路径是否正确、是否勾选了“包含子文件夹”、
-扩展名是否在支持范围内（jpg/jpeg/bmp/png/gif/tif/webp/avif/heic…）。
+说明来源文件夹里没有识别到图片或视频。检查：文件夹路径是否正确、是否勾选了“包含子文件夹”、
+扩展名是否在支持范围内（jpg/jpeg/bmp/png/gif/tif/webp/avif/heic/mp4…）。
 
 **Q：预览显示“无预览”？**
 没有安装 Pillow。执行 `python -m pip install Pillow` 后重启程序。
 
 **Q：想看 WebP / HEIC 壁纸？**
 需要 Pillow（HEIC 还需要系统安装 HEIF 图像扩展）。程序会自动转成 BMP 缓存后再设置。
+
+**Q：MP4 视频没有开始播放？**
+请安装 MPV，并在“关于”页选择 `mpv.exe`，或将 MPV 添加到系统 PATH。MP4 视频会在桌面图标后循环播放。
 
 **Q：怎么临时不让它换？**
 按 `空格` 或点工具栏的“暂停轮换”，也可以从托盘菜单暂停。
@@ -249,6 +256,7 @@ Zemiok\
 - **轮换引擎**：用“牌堆（deck）”模型实现随机与顺序两种模式——
   牌堆抽空后重洗，随机模式下保证一轮内不重复；`threading.Condition`
   每秒检查一次是否到点，暂停/改间隔能立即生效。
+- **视频壁纸**：MPV 嵌入 Windows 桌面壁纸层播放 MP4；切换时通过桌面层上的透明黑幕淡出/淡入，不影响桌面图标。
 
 ---
 

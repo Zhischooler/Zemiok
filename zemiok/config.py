@@ -24,6 +24,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "interval_minutes": 30,        # 轮换间隔（分钟）
     "mode": "random",              # random=随机 / sequential=按顺序
     "style": "fill",               # 填充方式，见 winapi.STYLE_PRESETS
+    "mpv_path": "",                # MPV 可执行文件路径；留空时从 PATH 自动查找
     "autostart": False,            # 开机自动启动
     "start_minimized": False,      # 启动后最小化到托盘
     "auto_start_rotation": True,   # 启动后自动开始轮换

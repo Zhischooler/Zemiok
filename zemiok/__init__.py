@@ -4,7 +4,7 @@
 带图形界面、系统托盘、收藏夹与播放历史。
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 APP_NAME = "Zemiok"
 APP_TITLE = "Zemiok 壁纸轮换"
 APP_ID = "Zemiok.Wallpaper"

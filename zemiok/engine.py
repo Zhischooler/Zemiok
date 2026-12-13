@@ -18,7 +18,9 @@ from typing import Any, Callable, Optional
 
 from . import APP_TITLE
 from .config import Store, scan_folders
+from .imageutil import is_video
 from .winapi import STYLE_PRESETS, set_wallpaper, style_label
+from .video import VideoWallpaper, find_mpv
 
 log = logging.getLogger("zemiok.engine")
 
@@ -40,6 +42,7 @@ class WallpaperEngine:
         self._last_scan = 0.0
         self._stop_flag = False
         self._timer: Optional[threading.Thread] = None
+        self._video = VideoWallpaper(lambda: find_mpv(self.store.get("mpv_path", "")))
 
         # 回调（界面上注册，全部在计时线程或调用线程中触发）
         self.on_applied: Optional[Callable[[str, dict], None]] = None
@@ -176,7 +179,10 @@ class WallpaperEngine:
             self._fail(msg)
             return False
         try:
-            used = set_wallpaper(path, style)
+            if is_video(path):
+                used = self._video.show_video(path)
+            else:
+                used = self._video.show_image(lambda: set_wallpaper(path, style))
         except Exception as exc:
             self._fail("设置壁纸失败：%s" % exc)
             return False
@@ -205,7 +211,7 @@ class WallpaperEngine:
         """切换到下一张。"""
         path = self._next_candidate()
         if path is None:
-            self._fail("没有可用的图片，请先在“图库”里添加包含图片的文件夹")
+            self._fail("没有可用的图片或视频，请先在“图库”里添加来源文件夹")
             return False
         return self.apply(path, reason=reason)
 
@@ -243,6 +249,14 @@ class WallpaperEngine:
         self.rescan(force=True)
         if not self._last_applied:
             self.next_wallpaper(reason="start")
+        elif is_video(self._last_applied):
+            try:
+                self._video.show_video(self._last_applied)
+            except Exception as exc:
+                self._fail("恢复视频壁纸失败：%s" % exc)
+            else:
+                with self._lock:
+                    self._schedule_next()
         else:
             with self._lock:
                 self._schedule_next()
@@ -305,7 +319,10 @@ class WallpaperEngine:
             return False
         style = self.store.config.get("style", "fill")
         try:
-            set_wallpaper(prev, style)
+            if is_video(prev):
+                self._video.show_video(prev)
+            else:
+                self._video.show_image(lambda: set_wallpaper(prev, style))
         except Exception as exc:
             self._fail("恢复上一张失败：%s" % exc)
             return False
@@ -326,6 +343,7 @@ class WallpaperEngine:
         with self._lock:
             self._stop_flag = True
             self._cv.notify_all()
+        self._video.shutdown()
 
     # ------------------------------------------------------------------ 计时线程
     def _loop(self) -> None:

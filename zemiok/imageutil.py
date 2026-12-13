@@ -31,19 +31,26 @@ except Exception:  # pragma: no cover - 无 Pillow 环境
 COMMON_EXTS = {".jpg", ".jpeg", ".jpe", ".jfif", ".bmp", ".dib", ".png", ".gif", ".tif", ".tiff"}
 #: 仅 Pillow 能读取、需要先转成 BMP 的格式
 PIL_ONLY_EXTS = {".webp", ".avif", ".heic", ".heif", ".jxl", ".jp2", ".ico"}
+#: 视频格式由 MPV 播放，不经过 Pillow 或 Windows 壁纸接口
+VIDEO_EXTS = {".mp4"}
 #: 无需转换即可直接设为壁纸的格式
 NATIVE_EXTS = set(COMMON_EXTS)
 
 IMAGE_EXTS = COMMON_EXTS | PIL_ONLY_EXTS
+MEDIA_EXTS = IMAGE_EXTS | VIDEO_EXTS
 
 
 def is_image(path: str | os.PathLike) -> bool:
     return Path(path).suffix.lower() in IMAGE_EXTS
 
 
+def is_video(path: str | os.PathLike) -> bool:
+    return Path(path).suffix.lower() in VIDEO_EXTS
+
+
 def scanner_exts() -> set[str]:
-    """扫描文件夹时使用的扩展名集合。"""
-    return set(IMAGE_EXTS)
+    """扫描文件夹时使用的图片和视频扩展名集合。"""
+    return set(MEDIA_EXTS)
 
 
 def _open(path):

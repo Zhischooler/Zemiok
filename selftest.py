@@ -35,7 +35,7 @@ def main() -> int:
 
     def _imports():
         import zemiok  # noqa: F401
-        from zemiok import config, engine, gui, imageutil, paths, winapi  # noqa: F401
+        from zemiok import config, engine, gui, imageutil, paths, video, winapi  # noqa: F401
         return "全部模块导入成功（版本 %s）" % __import__("zemiok").__version__
 
     def _paths():
@@ -50,6 +50,13 @@ def main() -> int:
         s = Store()
         return "来源文件夹 %d 个，历史 %d 条，收藏 %d 张" % (
             len(s.config.get("folders") or []), len(s.history), len(s.favorites))
+
+    def _video_support():
+        from zemiok.imageutil import is_video, scanner_exts
+
+        if not is_video("sample.MP4") or ".mp4" not in scanner_exts():
+            raise RuntimeError("MP4 未纳入媒体扫描")
+        return "MP4 可识别并纳入轮换扫描"
 
     def _scan():
         from zemiok.config import Store
@@ -127,6 +134,7 @@ def main() -> int:
     check("模块导入", _imports)
     check("数据目录", _paths)
     check("配置读写", _store)
+    check("MP4 媒体识别", _video_support)
     check("图片扫描", _scan)
     check("Pillow（可选）", _pillow)
     check("tkinter 界面", _tk)
