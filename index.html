@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zemiok — Windows 壁纸自动轮换工具</title>
-    <meta name="description" content="Zemiok 是一款轻量的 Windows 桌面壁纸轮换工具。本地文件夹随机/顺序切换、收藏、历史记录、系统托盘，纯 Python 实现。">
+    <meta name="description" content="Zemiok 是一款轻量的 Windows 桌面壁纸轮换工具。本地文件夹随机/顺序切换、收藏、历史记录、系统托盘，支持视频壁纸，纯 Python 实现。">
     <link rel="icon" href="https://zhischooler.github.io/static/avatar.webp" type="image/webp">
     <style>
         /* 全局重置与变量 */
@@ -21,9 +21,12 @@
             --border: #232a35;
             --text: #e6edf3;
             --text-secondary: #8b98a8;
-            --accent: #2dd4bf;
-            --accent-dim: #1a9e8f;
-            --accent-glow: rgba(45, 212, 191, 0.15);
+            --accent: #3b82f6;
+            --accent-dim: #1d4ed8;
+            --accent-bright: #60a5fa;
+            --accent-light: #93c5fd;
+            --accent-glow: rgba(59, 130, 246, 0.15);
+            --accent-shadow: rgba(59, 130, 246, 0.25);
             --radius: 12px;
             --radius-sm: 8px;
             --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -115,7 +118,7 @@
 
         .nav-cta {
             background: var(--accent);
-            color: #0a0c10 !important;
+            color: #ffffff !important;
             padding: 7px 16px;
             border-radius: 6px;
             font-weight: 600;
@@ -176,7 +179,7 @@
         }
 
         .hero h1 .highlight {
-            background: linear-gradient(135deg, var(--accent), #5eead4);
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -214,13 +217,13 @@
 
         .btn-primary {
             background: var(--accent);
-            color: #0a0c10;
+            color: #ffffff;
         }
 
         .btn-primary:hover {
-            background: #5eead4;
+            background: var(--accent-bright);
             transform: translateY(-1px);
-            box-shadow: 0 8px 24px rgba(45, 212, 191, 0.25);
+            box-shadow: 0 8px 24px var(--accent-shadow);
         }
 
         .btn-secondary {
@@ -516,11 +519,11 @@
         <div class="container">
             <div class="hero-badge">
                 <span class="dot"></span>
-                v1.0.0 已发布 · Windows 10 / 11
+                v1.0.1 已发布 · 新增视频轮换与过渡效果
             </div>
-            <h1>让桌面壁纸<br><span class="highlight">换起来</span></h1>
+            <h1>让桌面壁纸<br><span class="highlight">自己换起来</span></h1>
             <p class="hero-desc">
-                 Zemiok 的出发点很简单：一个轻量、纯粹的 Windows 壁纸轮换工具。你指向本地文件夹，它就会按你设定的间隔自动切换壁纸——随机或顺序、收藏优先、历史可回溯，安静地待在系统托盘里。
+                我做 Zemiok 的出发点很简单：一个轻量、纯粹的 Windows 壁纸轮换工具。你指向本地文件夹，它就会按你设定的间隔自动切换壁纸——随机或顺序、收藏优先、历史可回溯，安静地待在系统托盘里。现在也支持 MP4 视频壁纸了。
             </p>
             <div class="hero-actions">
                 <a href="#download" class="btn btn-primary">
@@ -568,6 +571,11 @@
                     <p>随机模式采用“牌堆”模型，一轮之内不重复；顺序模式按文件名依次切换。间隔从 3 秒到 1 天均可设置。</p>
                 </div>
                 <div class="feature-card">
+                    <div class="feature-icon">🎬</div>
+                    <h3>视频壁纸轮换</h3>
+                    <p>MP4 视频可以和图片一起参与随机/顺序轮换，视频循环播放，切换时淡出至黑场再淡入。需要 MPV。</p>
+                </div>
+                <div class="feature-card">
                     <div class="feature-icon">⭐</div>
                     <h3>收藏优先</h3>
                     <p>把喜欢的壁纸标记为收藏，它们会在轮换中获得更高的出现权重，即使不在源文件夹里也能被轮换到。</p>
@@ -593,11 +601,6 @@
                     <p>纯 Python 标准库实现。可选安装 Pillow 以获得缩略图预览和 WebP / HEIC 转换。支持便携模式，数据随 exe 走。</p>
                 </div>
                 <div class="feature-card">
-                    <div class="feature-icon">🔔</div>
-                    <h3>切换通知</h3>
-                    <p>每次切换后可选择弹出托盘气泡，让你知道桌面又变了一张。不想要的话关掉就行。</p>
-                </div>
-                <div class="feature-card">
                     <div class="feature-icon">🖼️</div>
                     <h3>填充模式齐全</h3>
                     <p>填充、适应、拉伸、跨区、居中、平铺——对应 Windows 桌面背景的所有设置，切换时一并生效。</p>
@@ -610,7 +613,7 @@
     <section id="download" class="download-section">
         <div class="container">
             <p class="section-label">下载</p>
-            <h2 class="section-title">获取 Zemiok v1.0.0</h2>
+            <h2 class="section-title">获取 Zemiok v1.0.1</h2>
             <p class="section-desc">选择安装版或单文件绿色版，均从 GitHub Releases 直接下载。</p>
 
             <div class="download-grid">
@@ -618,7 +621,7 @@
                     <span class="tag">推荐</span>
                     <h3>Zemiok-Setup.exe</h3>
                     <p>带安装向导的用户安装包。适合大多数用户，会自动处理快捷方式和启动项。</p>
-                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.0" target="_blank" rel="noopener" class="btn btn-primary">
+                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.1" target="_blank" rel="noopener" class="btn btn-primary">
                         下载安装版
                     </a>
                 </div>
@@ -626,18 +629,18 @@
                     <span class="tag">便携</span>
                     <h3>Zemiok.exe</h3>
                     <p>PyInstaller 单文件构建。免安装，可放在 U 盘或任意目录运行，支持绿色便携模式。</p>
-                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.0" target="_blank" rel="noopener" class="btn btn-secondary">
+                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.1" target="_blank" rel="noopener" class="btn btn-secondary">
                         下载单文件版
                     </a>
                 </div>
             </div>
 
             <p class="download-note">
-                所有文件均可在 <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.0" target="_blank" rel="noopener">GitHub Releases 页面</a> 查看 SHA256 校验值。
-                运行需要 Windows 10 / 11。可选安装 <code style="font-family: var(--font-mono); font-size: 12px; background: var(--bg-card); padding: 1px 5px; border-radius: 4px;">Pillow</code> 以启用缩略图和 WebP/HEIC 支持。
+                所有文件均可在 <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.1" target="_blank" rel="noopener">GitHub Releases 页面</a> 查看 SHA256 校验值。
+                运行需要 Windows 10 / 11。可选安装 <code style="font-family: var(--font-mono); font-size: 12px; background: var(--bg-card); padding: 1px 5px; border-radius: 4px;">Pillow</code> 以启用缩略图和 WebP/HEIC 支持；视频壁纸需要 <code style="font-family: var(--font-mono); font-size: 12px; background: var(--bg-card); padding: 1px 5px; border-radius: 4px;">MPV</code>。
             </p>
             <p class="download-contact">
-                遇到问题或有建议？到 <a href="https://github.com/Zhischooler/Zemiok/issues" target="_blank" rel="noopener">GitHub Issues</a> 开 issue 。
+                遇到问题或有建议？到 <a href="https://github.com/Zhischooler/Zemiok/issues" target="_blank" rel="noopener">GitHub Issues</a> 开 issue 
             </p>
         </div>
     </section>
@@ -648,11 +651,11 @@
             <div class="footer-inner">
                 <div class="footer-left">
                     <img src="https://zhischooler.github.io/static/avatar.webp" alt="Zemiok" class="nav-brand-icon">
-                    <span>Zemiok · &copy Zhischooler志校儿 2026  · MIT License</span>
+                    <span>Zemiok · &copy; Zhischooler · MIT License</span>
                 </div>
                 <div class="footer-links">
                     <a href="https://github.com/Zhischooler/Zemiok" target="_blank" rel="noopener">GitHub</a>
-                    <a href="https://github.com/Zhischooler/Zemiok/releases/" target="_blank" rel="noopener">Releases</a>
+                    <a href="https://github.com/Zhischooler/Zemiok/releases/tag/v.1.0.1" target="_blank" rel="noopener">Releases</a>
                     <a href="https://github.com/Zhischooler/Zemiok/blob/main/docs/README-CN.md" target="_blank" rel="noopener">中文 README</a>
                 </div>
             </div>
